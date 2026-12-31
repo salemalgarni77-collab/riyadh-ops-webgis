@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "name": "patrol_route",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "r-a12",
+        "name": "مسار الدورية الميدانية أ-12",
+        "length_km": 14
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [46.738, 24.774],
+          [46.715, 24.752],
+          [46.692, 24.731],
+          [46.6753, 24.7136],
+          [46.718, 24.695]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "name": "incidents",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "i-01", "title": "ازدحام مروري حاد", "priority": "عاجل", "time": "10:15 ص" },
+      "geometry": { "type": "Point", "coordinates": [46.698, 24.745] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "i-02", "title": "بلاغ متابعة ميدانية", "priority": "متوسط", "time": "10:30 ص" },
+      "geometry": { "type": "Point", "coordinates": [46.742, 24.71] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "i-03", "title": "نقطة تفتيش روتينية", "priority": "مستقر", "time": "10:45 ص" },
+      "geometry": { "type": "Point", "coordinates": [46.655, 24.69] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "i-04", "title": "حادث مروري - طريق رئيسي", "priority": "عاجل", "time": "11:02 ص" },
+      "geometry": { "type": "Point", "coordinates": [46.725, 24.762] }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "name": "coverage_zones",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "z-north",
+        "label": "نطاق التغطية السريعة (3 كم) — قطاع شمال الرياض",
+        "radius_m": 3000,
+        "color": "#0d9488"
+      },
+      "geometry": { "type": "Point", "coordinates": [46.738, 24.774] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "z-central",
+        "label": "نطاق التغطية السريعة (2.5 كم) — قطاع وسط الرياض",
+        "radius_m": 2500,
+        "color": "#1d4ed8"
+      },
+      "geometry": { "type": "Point", "coordinates": [46.6753, 24.7136] }
+    }
+  ]
+}

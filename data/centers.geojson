@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "name": "security_centers",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "c-north", "name": "مركز عمليات الشمال" },
+      "geometry": { "type": "Point", "coordinates": [46.738, 24.774] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "c-central", "name": "مركز عمليات الوسط" },
+      "geometry": { "type": "Point", "coordinates": [46.6753, 24.7136] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "c-east", "name": "مركز عمليات الشرق" },
+      "geometry": { "type": "Point", "coordinates": [46.762, 24.6877] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "c-south", "name": "مركز عمليات الجنوب" },
+      "geometry": { "type": "Point", "coordinates": [46.695, 24.635] }
+    }
+  ]
+}
