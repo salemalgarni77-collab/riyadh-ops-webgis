@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خريطة العمليات الأمنية — الرياض | Riyadh Ops Web GIS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l5 2v4c0 3.2-2.1 6.1-5 7-2.9-.9-5-3.8-5-7V3z' fill='%230d9488'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --navy: #0f2744;
+      --navy-2: #1e3a5f;
+      --teal: #0d9488;
+      --teal-dark: #0f766e;
+      --blue: #1d4ed8;
+      --bg: #eef2f7;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #dbe3ee;
+      --green: #16a34a;
+      --amber: #f59e0b;
+      --red: #dc2626;
+      --shadow: 0 10px 30px rgba(15, 39, 68, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg); color: var(--ink);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    /* ===== الشريط العلوي ===== */
+    .topbar {
+      background: linear-gradient(135deg, var(--navy), var(--navy-2));
+      color: #fff; padding: 12px 22px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; border-bottom: 3px solid var(--teal);
+      box-shadow: 0 2px 10px rgba(0,0,0,.18); z-index: 1200; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand .logo {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 1.35rem; background: rgba(20,184,166,.18); border: 1px solid rgba(20,184,166,.5);
+    }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; }
+    .brand p { font-size: .78rem; color: #b9c8dc; margin-top: 2px; }
+    .pill {
+      background: var(--teal); color: #fff; font-size: .82rem; font-weight: 700;
+      padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(13,148,136,.4);
+    }
+
+    /* ===== الخريطة ===== */
+    main { position: relative; flex: 1; min-height: 0; }
+    #map { position: absolute; inset: 0; background: #dfe7f0; }
+    .coords {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 800; background: rgba(15,39,68,.92); color: #dbeafe;
+      font-size: .76rem; padding: 6px 14px; border-radius: 999px; direction: ltr;
+      white-space: nowrap; box-shadow: var(--shadow); pointer-events: none;
+    }
+    .load-error {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 1100; width: min(580px, calc(100% - 32px));
+      background: #fff7ed; border: 1px solid #fdba74; color: #9a3412;
+      padding: 14px 18px; border-radius: 12px; font-size: .88rem; line-height: 1.8;
+      box-shadow: var(--shadow);
+    }
+    .load-error code { direction: ltr; display: inline-block; background: #ffedd5; padding: 1px 7px; border-radius: 6px; }
+    .hidden { display: none !important; }
+
+    /* ===== اللوحة الجانبية ===== */
+    .panel {
+      position: absolute; top: 16px; right: 16px; z-index: 1000;
+      width: 326px; max-height: calc(100% - 32px);
+      display: flex; flex-direction: column;
+      background: rgba(255,255,255,.97); border: 1px solid var(--line);
+      border-radius: 16px; box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; background: linear-gradient(135deg, var(--navy), var(--navy-2));
+      color: #fff; cursor: pointer; user-select: none;
+    }
+    .panel-header h2 { font-size: .95rem; font-weight: 800; }
+    .toggle {
+      background: rgba(255,255,255,.14); border: none; color: #fff;
+      width: 28px; height: 28px; border-radius: 8px; font-size: 1rem; cursor: pointer;
+    }
+    .panel-body { padding: 14px 16px 16px; overflow-y: auto; }
+    .panel.collapsed .panel-body { display: none; }
+
+    .section-title { font-size: .78rem; font-weight: 800; color: var(--muted); margin: 14px 0 8px; }
+    .section-title:first-child { margin-top: 0; }
+
+    .stats { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; }
+    .stat { background: #f8fafc; border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; }
+    .stat .num { font-size: 1.22rem; font-weight: 800; line-height: 1.1; }
+    .stat .lbl { font-size: .71rem; color: var(--muted); margin-top: 2px; }
+    .stat.teal .num { color: var(--teal); }
+    .stat.blue .num { color: var(--blue); }
+    .stat.green .num { color: var(--green); }
+    .stat.red .num { color: var(--red); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--line); background: #f8fafc; color: #334155;
+      border-radius: 999px; padding: 6px 13px; font-size: .78rem; font-weight: 700;
+      cursor: pointer; font-family: inherit; transition: all .15s;
+    }
+    .chip:hover { border-color: #94a3b8; }
+    .chip.active { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .chip-urgent.active { background: var(--red); border-color: var(--red); }
+    .chip-mid.active { background: var(--amber); border-color: var(--amber); }
+    .chip-ok.active { background: var(--green); border-color: var(--green); }
+
+    .legend { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 11px; }
+    .legend h4 { font-size: .82rem; color: var(--navy); margin-bottom: 9px; }
+    .legend-row { display: flex; align-items: center; gap: 9px; font-size: .78rem; color: #334155; margin-bottom: 7px; }
+    .swatch { flex: 0 0 auto; }
+    .dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15,39,68,.2); }
+    .dot.red { background: var(--red); } .dot.amber { background: var(--amber); } .dot.green { background: var(--green); }
+    .pin-sw { width: 15px; height: 15px; border-radius: 50%; background: var(--teal); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15,39,68,.25); }
+    .circle-sw { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--teal); background: rgba(13,148,136,.18); }
+    .line-sw { width: 22px; height: 0; border-top: 4px dashed var(--blue); }
+
+    details.about { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .75rem; color: var(--muted); line-height: 1.8; }
+    details.about summary { cursor: pointer; font-weight: 700; color: var(--navy); font-size: .8rem; }
+    details.about code { background: #f1f5f9; padding: 0 5px; border-radius: 5px; direction: ltr; display: inline-block; }
+
+    /* ===== علامات المراكز وتسمياتها ===== */
+    .center-div-icon { background: none; border: none; }
+    .center-pin {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--teal), var(--teal-dark));
+      border: 3px solid #fff; box-shadow: 0 3px 10px rgba(15,39,68,.45);
+      display: grid; place-items: center; font-size: 15px;
+    }
+    .center-tip {
+      background: var(--navy) !important; color: #fff !important;
+      border: none !important; border-radius: 8px !important;
+      font-size: 11px !important; font-weight: 700; font-family: inherit;
+      padding: 3px 9px !important; box-shadow: 0 3px 8px rgba(0,0,0,.3);
+    }
+    .center-tip::before { display: none !important; }
+
+    /* ===== النوافذ المنبثقة ===== */
+    .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow); direction: rtl; }
+    .leaflet-popup-content { margin: 13px 15px; font-family: inherit; }
+    .pop h3 { font-size: .92rem; color: var(--navy); line-height: 1.5; margin-bottom: 8px; }
+    .pop p { font-size: .8rem; color: #475569; line-height: 1.7; }
+    .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 4px; }
+    .badge {
+      font-size: .69rem; font-weight: 700; background: #eef2f7; color: #334155;
+      border: 1px solid var(--line); padding: 2px 9px; border-radius: 999px;
+    }
+    .badge.ok { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .badge.pri { color: #fff; border-color: transparent; }
+
+    @media (max-width: 680px) {
+      .topbar { padding: 10px 14px; }
+      .brand h1 { font-size: 1rem; }
+      .brand p { font-size: .7rem; }
+      .panel { top: auto; bottom: 12px; right: 10px; left: 10px; width: auto; max-height: 48vh; }
+      .panel.collapsed { max-height: none; }
+      .coords { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🛡️</span>
+      <div>
+        <h1>خريطة العمليات الأمنية — الرياض</h1>
+        <p>مشروع Web GIS تعليمي · Leaflet + GeoJSON + CSV · بيانات تجريبية</p>
+      </div>
+    </div>
+    <span id="countPill" class="pill">جارٍ تحميل البيانات…</span>
+  </header>
+
+  <main>
+    <div id="map" aria-label="خريطة العمليات الأمنية بالرياض"></div>
+    <div id="coords" class="coords">حرّك المؤشر فوق الخريطة لقراءة الإحداثيات</div>
+
+    <div id="loadError" class="load-error hidden">
+      <strong>تعذّر تحميل ملفات البيانات من مجلد data/.</strong><br />
+      فتح الملف مباشرة عبر <code>file://</code> يمنع المتصفح من قراءة GeoJSON/CSV.
+      شغّل خادماً ثابتاً من جذر المشروع:
+      <code>python -m http.server 8013</code> ثم افتح <code>http://127.0.0.1:8013/</code>.
+    </div>
+
+    <aside class="panel" id="panel">
+      <div class="panel-header" id="panelToggle">
+        <h2>🎛️ لوحة التحكم والإحصاءات</h2>
+        <button class="toggle" id="toggleBtn" aria-label="طي/إظهار اللوحة">−</button>
+      </div>
+
+      <div class="panel-body">
+        <div class="stats" id="stats"></div>
+
+        <div class="section-title">تصفية البلاغات حسب الأولوية</div>
+        <div class="chips" id="filterChips">
+          <button class="chip active" data-filter="all">الكل</button>
+          <button class="chip chip-urgent" data-filter="عاجل">عاجل</button>
+          <button class="chip chip-mid" data-filter="متوسط">متوسط</button>
+          <button class="chip chip-ok" data-filter="مستقر">مستقر</button>
+        </div>
+
+        <div class="legend">
+          <h4>مفتاح الخريطة</h4>
+          <div class="legend-row"><span class="swatch pin-sw"></span> مركز أمني</div>
+          <div class="legend-row"><span class="swatch circle-sw"></span> نطاق تغطية (دائرة)</div>
+          <div class="legend-row"><span class="swatch line-sw"></span> مسار دورية</div>
+          <div class="legend-row"><span class="swatch dot red"></span> بلاغ عاجل</div>
+          <div class="legend-row"><span class="swatch dot amber"></span> بلاغ متوسط</div>
+          <div class="legend-row"><span class="swatch dot green"></span> وضع مستقر</div>
+        </div>
+
+        <details class="about">
+          <summary>عن البيانات وطريقة الربط</summary>
+          المواقع والبلاغات تجريبية لأغراض التعلم. تُحمَل الطبقات من ملفات
+          <code>data/*.geojson</code>، وتُربط المراكز بجدول
+          <code>centers_metadata.csv</code> عبر الحقل <code>id</code>.
+          لشرح كل دالة راجع ملف <code>FUNCTIONS.md</code>.
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    "use strict";
+
+    /* =========================================================
+       0) مسارات البيانات والحالة العامة
+       ========================================================= */
+    const DATA_URLS = {
+      centers: "data/centers.geojson",
+      centersMeta: "data/centers_metadata.csv",
+      zones: "data/zones.geojson",
+      route: "data/route.geojson",
+      incidents: "data/incidents.geojson"
+    };
+
+    const PRIORITY_COLORS = { "عاجل": "#dc2626", "متوسط": "#f59e0b", "مستقر": "#16a34a" };
+
+    const state = {
+      centersCount: 0,
+      zonesCount: 0,
+      incidentsTotal: 0,
+      incidentsVisible: 0,
+      urgentVisible: 0
+    };
+
+    let map;
+    let incidentsLayer;
+
+    const el = {
+      stats: document.getElementById("stats"),
+      pill: document.getElementById("countPill"),
+      error: document.getElementById("loadError"),
+      coords: document.getElementById("coords"),
+      panel: document.getElementById("panel"),
+      toggle: document.getElementById("panelToggle"),
+      toggleBtn: document.getElementById("toggleBtn"),
+      chips: document.getElementById("filterChips")
+    };
+
+    /* =========================================================
+       1) دوال مساعدة: الألوان، الهروب، تحليل CSV
+       ========================================================= */
+
+    // لون الأولوية — مقابل getPriorityColor() في riyadh_ops_map_v6.html
+    function priorityColor(priority) {
+      return PRIORITY_COLORS[priority] || "#64748b";
+    }
+
+    // منع حقن HTML من نصوص البيانات
+    function escapeHtml(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    // تقسيم سطر CSV مع دعم الحقول المحاطة بعلامات اقتباس وفواصل داخلها
+    function splitCsvLine(line) {
+      const cells = [];
+      let current = "";
+      let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (quoted && line[i + 1] === '"') { current += '"'; i++; }
+          else quoted = !quoted;
+        } else if (ch === "," && !quoted) {
+          cells.push(current); current = "";
+        } else {
+          current += ch;
+        }
+      }
+      cells.push(current);
+      return cells;
+    }
+
+    // تحويل نص CSV إلى مصفوفة كائنات: [{id, sector, ...}, ...]
+    function parseCSV(text) {
+      const lines = text.replace(/^﻿/, "").trim().split(/\r?\n/);
+      // ملاحظة: السطر أعلاه يزيل BOM إن وُجد؛ البيانات الحالية UTF-8 بدون BOM.
+      if (lines.length < 2) return [];
+      const headers = splitCsvLine(lines[0]).map((h) => h.trim());
+      return lines.slice(1).filter(Boolean).map((line) => {
+        const cells = splitCsvLine(line);
+        const row = {};
+        headers.forEach((h, i) => { row[h] = (cells[i] || "").trim(); });
+        return row;
+      });
+    }
+
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("فشل تحميل " + url + " (HTTP " + res.status + ")");
+      return res.json();
+    }
+
+    async function fetchText(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("فشل تحميل " + url + " (HTTP " + res.status + ")");
+      return res.text();
+    }
+
+    /* =========================================================
+       2) الخريطة وخرائط الأساس
+       ========================================================= */
+
+    // إنشاء الخريطة — مقابل السطر: L.map('map').setView(...)
+    function initMap() {
+      map = L.map("map", { zoomControl: true }).setView([24.7136, 46.6753], 11);
+      return map;
+    }
+
+    // خرائط الأساس بدون مفتاح — مقابل esriStreets / esriSatellite / arabicMap في v6
+    function addBaseLayers() {
+      const esriStreets = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles © Esri", maxZoom: 19 }
+      );
+      const esriSatellite = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles © Esri", maxZoom: 19 }
+      );
+      const osm = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { attribution: "© OpenStreetMap contributors", maxZoom: 19 }
+      );
+      esriStreets.addTo(map);
+      return { "شوارع Esri": esriStreets, "صور الأقمار Esri": esriSatellite, "OpenStreetMap (أسماء محلية)": osm };
+    }
+
+    /* =========================================================
+       3) الطبقات: المراكز / النطاقات / المسار / البلاغات
+       ========================================================= */
+
+    // أيقونة مخصصة للمركز (بديل L.marker الافتراضي حتى لا نعتمد على صور خارجية)
+    function centerIcon() {
+      return L.divIcon({
+        className: "center-div-icon",
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        popupAnchor: [0, -15],
+        html: '<div class="center-pin">🛡️</div>'
+      });
+    }
+
+    // طبقة المراكز + ربط بيانات CSV الوصفية عبر id
+    // مقابل 4 × L.marker(...).bindPopup(...) في v6
+    function addCenters(geojson, metadataRows) {
+      const metaById = {};
+      metadataRows.forEach((row) => { metaById[row.id] = row; });
+
+      const layer = L.geoJSON(geojson, {
+        pointToLayer: (feature, latlng) => L.marker(latlng, { icon: centerIcon() }),
+        onEachFeature: (feature, lyr) => {
+          const p = feature.properties;
+          const m = metaById[p.id] || {};
+          const response = m.response_minutes
+            ? `زمن الاستجابة: <b>${escapeHtml(m.response_minutes)} دقائق</b>`
+            : (m.detail ? escapeHtml(m.detail) : "");
+
+          lyr.bindPopup(`
+            <div class="pop">
+              <h3>${escapeHtml(p.name)}</h3>
+              <div class="badges">
+                <span class="badge">${escapeHtml(m.sector || "—")}</span>
+                <span class="badge ok">${escapeHtml(m.status || "نشط")}</span>
+              </div>
+              <p>${response}</p>
+            </div>`);
+
+          // تسمية دائمة فوق المركز
+          lyr.bindTooltip(escapeHtml(p.name.replace("مركز عمليات ", "")), {
+            permanent: true, direction: "top", offset: [0, -16], className: "center-tip"
+          });
+        }
+      }).addTo(map);
+
+      state.centersCount = geojson.features.length;
+      return layer;
+    }
+
+    // طبقة نطاقات التغطية: كل Feature نقطة تحولها pointToLayer إلى L.circle
+    // مقابل L.circle([...], { radius: 3000, ... }) في v6
+    function addZones(geojson) {
+      const layer = L.geoJSON(geojson, {
+        pointToLayer: (feature, latlng) => {
+          const p = feature.properties;
+          return L.circle(latlng, {
+            radius: p.radius_m,
+            color: p.color,
+            weight: 2,
+            fillColor: p.color,
+            fillOpacity: 0.14
+          });
+        },
+        onEachFeature: (feature, lyr) => {
+          const p = feature.properties;
+          lyr.bindPopup(`
+            <div class="pop">
+              <h3>${escapeHtml(p.label)}</h3>
+              <p>نصف القطر: <b>${(p.radius_m / 1000).toFixed(1)} كم</b></p>
+            </div>`);
+        }
+      }).addTo(map);
+
+      state.zonesCount = geojson.features.length;
+      return layer;
+    }
+
+    // طبقة مسار الدورية (خط متقطع) — مقابل L.polyline([...], { dashArray })
+    function addRoute(geojson) {
+      return L.geoJSON(geojson, {
+        style: { color: "#1d4ed8", weight: 4, dashArray: "8 6" },
+        onEachFeature: (feature, lyr) => {
+          const p = feature.properties;
+          lyr.bindPopup(`
+            <div class="pop">
+              <h3>🚓 ${escapeHtml(p.name)}</h3>
+              <p>الطول التقريبي: <b>${escapeHtml(p.length_km)} كم</b></p>
+            </div>`);
+        }
+      }).addTo(map);
+    }
+
+    // طبقة البلاغات الملوّنة حسب الأولوية — مقابل incidentsGeoJSON في v6
+    function addIncidents(geojson) {
+      state.incidentsTotal = geojson.features.length;
+      return L.geoJSON(geojson, {
+        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+          radius: 9,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: priorityColor(feature.properties.priority),
+          fillOpacity: 0.95
+        }),
+        onEachFeature: (feature, lyr) => {
+          const p = feature.properties;
+          lyr.bindPopup(`
+            <div class="pop">
+              <h3>${escapeHtml(p.title)}</h3>
+              <div class="badges">
+                <span class="badge pri" style="background:${priorityColor(p.priority)}">${escapeHtml(p.priority)}</span>
+                <span class="badge">🕒 ${escapeHtml(p.time)}</span>
+              </div>
+            </div>`);
+        }
+      }).addTo(map);
+    }
+
+    /* =========================================================
+       4) الفلترة والإحصاءات
+       ========================================================= */
+
+    // إظهار/إخفاء طبقات البلاغات داخل نفس مجموعة GeoJSON (حتى يبقى زر الطبقات مستقراً)
+    function applyIncidentFilter(filterValue) {
+      let visible = 0;
+      let urgent = 0;
+
+      incidentsLayer.eachLayer((lyr) => {
+        const priority = lyr.feature.properties.priority;
+        const shouldShow = filterValue === "all" || priority === filterValue;
+
+        if (shouldShow) {
+          if (!map.hasLayer(lyr)) incidentsLayer.addLayer(lyr);
+          visible++;
+          if (priority === "عاجل") urgent++;
+        } else if (map.hasLayer(lyr)) {
+          incidentsLayer.removeLayer(lyr);
+        }
+      });
+
+      state.incidentsVisible = visible;
+      state.urgentVisible = urgent;
+      updateStats();
+    }
+
+    function statCard(value, label, cls) {
+      return `<div class="stat ${cls}"><div class="num">${value}</div><div class="lbl">${label}</div></div>`;
+    }
+
+    function updateStats() {
+      el.stats.innerHTML =
+        statCard(state.centersCount, "مركز أمني", "teal") +
+        statCard(state.zonesCount, "نطاق تغطية", "blue") +
+        statCard(`${state.incidentsVisible}/${state.incidentsTotal}`, "بلاغ معروض", "green") +
+        statCard(state.urgentVisible, "بلاغ عاجل", "red");
+
+      el.pill.textContent =
+        `${state.centersCount} مراكز · ${state.incidentsVisible}/${state.incidentsTotal} بلاغات`;
+    }
+
+    /* =========================================================
+       5) التحكم بالطبقات وقراءة الإحداثيات وضبط العرض
+       ========================================================= */
+
+    // مبدّل الطبقات — مقابل L.control.layers(baseMaps, overlayMaps) في v6
+    function addLayerControl(baseMaps, overlays) {
+      L.control.layers(baseMaps, overlays, { position: "topleft", collapsed: true }).addTo(map);
+    }
+
+    // شريط إحداثيات يتحدث مع الحركة والنقر — تطوير لـ map.on('click') في v6
+    function addCoordsReadout() {
+      const format = (lat, lng) =>
+        `Lat ${lat.toFixed(5)} · Lng ${lng.toFixed(5)}`;
+
+      map.on("mousemove", (e) => { el.coords.textContent = format(e.latlng.lat, e.latlng.lng); });
+      map.on("click", (e) => { el.coords.textContent = "الموقع المحدد: " + format(e.latlng.lat, e.latlng.lng); });
+    }
+
+    // احتواء كل البيانات مع حشو جانبي حتى لا تحجب اللوحة النقاط
+    function fitToData(collections) {
+      const features = collections.flatMap((gj) => gj.features);
+      const bounds = L.geoJSON({ type: "FeatureCollection", features }).getBounds();
+      if (!bounds.isValid()) return;
+
+      const mobile = window.matchMedia("(max-width: 680px)").matches;
+      const options = mobile
+        ? { paddingTopLeft: [20, 90], paddingBottomRight: [20, Math.round(window.innerHeight * 0.52)] }
+        : { paddingTopLeft: [70, 30], paddingBottomRight: [350, 30] };
+
+      map.fitBounds(bounds, options);
+    }
+
+    function showLoadError(error) {
+      el.error.classList.remove("hidden");
+      el.pill.textContent = "خطأ في تحميل البيانات";
+      el.pill.style.background = "#dc2626";
+      console.error(error);
+    }
+
+    /* =========================================================
+       6) نقطة البداية: تحميل البيانات ثم بناء الخريطة
+       ========================================================= */
+    async function init() {
+      initMap();
+      const baseMaps = addBaseLayers();
+      addCoordsReadout();
+
+      // طي/إظهار اللوحة (النقر على الترويسة أو زر الطي؛ الزر داخل الترويسة فيكفي مستمع واحد)
+      el.toggle.addEventListener("click", () => {
+        el.panel.classList.toggle("collapsed");
+        el.toggleBtn.textContent = el.panel.classList.contains("collapsed") ? "+" : "−";
+      });
+
+      // أزرار الفلترة
+      el.chips.addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip");
+        if (!btn) return;
+        el.chips.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        btn.classList.add("active");
+        applyIncidentFilter(btn.dataset.filter);
+      });
+
+      try {
+        const [centersGj, metaCsv, zonesGj, routeGj, incidentsGj] = await Promise.all([
+          fetchJSON(DATA_URLS.centers),
+          fetchText(DATA_URLS.centersMeta),
+          fetchJSON(DATA_URLS.zones),
+          fetchJSON(DATA_URLS.route),
+          fetchJSON(DATA_URLS.incidents)
+        ]);
+
+        const metadataRows = parseCSV(metaCsv);
+
+        const centersLayer = addCenters(centersGj, metadataRows);
+        const zonesLayer = addZones(zonesGj);
+        const routeLayer = addRoute(routeGj);
+        incidentsLayer = addIncidents(incidentsGj);
+
+        addLayerControl(baseMaps, {
+          "🛡️ المراكز الأمنية": centersLayer,
+          "🟢 نطاقات التغطية": zonesLayer,
+          "🚓 مسار الدورية": routeLayer,
+          "🚨 البلاغات": incidentsLayer
+        });
+
+        fitToData([centersGj, zonesGj, routeGj, incidentsGj]);
+        applyIncidentFilter("all");
+      } catch (error) {
+        showLoadError(error);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
