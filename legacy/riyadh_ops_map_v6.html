@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خريطة العمليات الأمنية - الرياض (النسخة المطوّرة v6)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    /* المرحلة 2: شريط عنوان الخريطة */
+    .map-header {
+      background: linear-gradient(135deg, #0f2744, #1e3a5f);
+      color: #ffffff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid #0d9488;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    .map-header h1 { font-size: 1.25rem; margin-bottom: 3px; }
+    .map-header p { font-size: 0.85rem; color: #cbd5e1; }
+    .badge {
+      background: #0d9488;
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: bold;
+    }
+    #map { flex: 1; width: 100%; }
+    /* المرحلة 6: تنسيق مفتاح الخريطة وشريط الإحداثيات */
+    .legend {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 12px 15px;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.2);
+      line-height: 1.9;
+      font-size: 0.85rem;
+      direction: rtl;
+      text-align: right;
+      border: 1px solid #cbd5e1;
+    }
+    .legend h4 {
+      margin-bottom: 6px;
+      color: #0f2744;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-left: 8px;
+      vertical-align: middle;
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 2px rgba(0,0,0,0.4);
+    }
+    .coords-bar {
+      background: #0f2744;
+      color: #e2e8f0;
+      padding: 8px 20px;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .coords-bar span strong { color: #2dd4bf; }
+  </style>
+</head>
+<body>
+
+  <!-- المرحلة 2: عنوان الخريطة -->
+  <header class="map-header">
+    <div>
+      <h1>خريطة العمليات الأمنية التفاعلية — مدينة الرياض</h1>
+      <p>التطبيق العملي التدريجي | مقرر خدمات الويب لنظم المعلومات الجغرافية</p>
+    </div>
+    <div class="badge">الإصدار المكتمل v6</div>
+  </header>
+
+  <!-- صندوق الخريطة -->
+  <div id="map"></div>
+
+  <!-- المرحلة 6: شريط عرض الإحداثيات عند النقر -->
+  <div class="coords-bar">
+    <span id="coords-display">انقر على أي موقع في الخريطة لعرض إحداثياته الجغرافية (خط العرض / خط الطول)</span>
+    <span>المرجع المكاني: WGS 84 (EPSG:4326)</span>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // =========================================================
+    // المرحلة 1: إنشاء الخريطة وخرائط الأساس المجانية (بدون API)
+    // =========================================================
+    var map = L.map('map').setView([24.7136, 46.6753], 11);
+
+    var esriStreets = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Tiles © Esri', maxZoom: 19 }
+    );
+
+    var esriSatellite = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Tiles © Esri', maxZoom: 19 }
+    );
+
+    var arabicMap = L.tileLayer(
+      'https://mt1.google.com/vt/lyrs=m&hl=ar&x={x}&y={y}&z={z}',
+      { attribution: 'خريطة شوارع عربية (تطبيق تعليمي)', maxZoom: 20 }
+    );
+
+    esriStreets.addTo(map);
+
+    // =========================================================
+    // المرحلة 2: إضافة مقياس الرسم المتري
+    // =========================================================
+    L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+
+    // =========================================================
+    // المرحلة 3: إضافة طبقة مراكز أمنية متعددة (LayerGroup)
+    // =========================================================
+    var centersLayer = L.layerGroup([
+      L.marker([24.7740, 46.7380]).bindPopup('<b>مركز عمليات الشمال</b><br>الحالة: نشط | الاستجابة: 4 دقائق'),
+      L.marker([24.7136, 46.6753]).bindPopup('<b>مركز عمليات الوسط</b><br>الحالة: نشط | المقر الرئيسي'),
+      L.marker([24.6877, 46.7620]).bindPopup('<b>مركز عمليات الشرق</b><br>الحالة: نشط | جاهزية كاملة'),
+      L.marker([24.6350, 46.6950]).bindPopup('<b>مركز عمليات الجنوب</b><br>الحالة: نشط | تغطية ميدانية')
+    ]).addTo(map);
+
+    // =========================================================
+    // المرحلة 4: إضافة طبقة نطاق التغطية (دائرة) ومسار دورية (خط)
+    // =========================================================
+    var coverageLayer = L.layerGroup([
+      L.circle([24.7740, 46.7380], {
+        radius: 3000,
+        color: '#0d9488',
+        fillColor: '#14b8a6',
+        fillOpacity: 0.18,
+        weight: 2
+      }).bindPopup('<b>نطاق التغطية السريعة (3 كم)</b><br>قطاع شمال الرياض'),
+      L.circle([24.7136, 46.6753], {
+        radius: 2500,
+        color: '#1d4ed8',
+        fillColor: '#3b82f6',
+        fillOpacity: 0.15,
+        weight: 2
+      }).bindPopup('<b>نطاق التغطية السريعة (2.5 كم)</b><br>قطاع وسط الرياض')
+    ]).addTo(map);
+
+    var patrolLayer = L.polyline([
+      [24.7740, 46.7380],
+      [24.7520, 46.7150],
+      [24.7310, 46.6920],
+      [24.7136, 46.6753],
+      [24.6950, 46.7180]
+    ], {
+      color: '#1d4ed8',
+      weight: 4,
+      dashArray: '8, 6'
+    }).bindPopup('<b>مسار الدورية الميدانية أ-12</b><br>الطول التقريبي: 14 كم').addTo(map);
+
+    // =========================================================
+    // المرحلة 5: إضافة طبقة GeoJSON برمزية مدفوعة بالبيانات
+    // =========================================================
+    var incidentsGeoJSON = {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": { "title": "ازدحام مروري حاد", "priority": "عاجل", "time": "10:15 ص" },
+          "geometry": { "type": "Point", "coordinates": [46.6980, 24.7450] }
+        },
+        {
+          "type": "Feature",
+          "properties": { "title": "بلاغ متابعة ميدانية", "priority": "متوسط", "time": "10:30 ص" },
+          "geometry": { "type": "Point", "coordinates": [46.7420, 24.7100] }
+        },
+        {
+          "type": "Feature",
+          "properties": { "title": "نقطة تفتيش روتينية", "priority": "مستقر", "time": "10:45 ص" },
+          "geometry": { "type": "Point", "coordinates": [46.6550, 24.6900] }
+        },
+        {
+          "type": "Feature",
+          "properties": { "title": "حادث مروري - طريق رئيسي", "priority": "عاجل", "time": "11:02 ص" },
+          "geometry": { "type": "Point", "coordinates": [46.7250, 24.7620] }
+        }
+      ]
+    };
+
+    function getPriorityColor(priority) {
+      if (priority === 'عاجل') return '#dc2626';
+      if (priority === 'متوسط') return '#f59e0b';
+      return '#16a34a';
+    }
+
+    var incidentsLayer = L.geoJSON(incidentsGeoJSON, {
+      pointToLayer: function (feature, latlng) {
+        return L.circleMarker(latlng, {
+          radius: 9,
+          fillColor: getPriorityColor(feature.properties.priority),
+          color: '#ffffff',
+          weight: 2,
+          fillOpacity: 0.92
+        });
+      },
+      onEachFeature: function (feature, layer) {
+        var p = feature.properties;
+        layer.bindPopup(
+          '<b>' + p.title + '</b><br>' +
+          'الأولوية: <b>' + p.priority + '</b><br>' +
+          'الوقت: ' + p.time
+        );
+      }
+    }).addTo(map);
+
+    // =========================================================
+    // أداة التبديل بين خرائط الأساس والطبقات الإضافية
+    // =========================================================
+    var baseMaps = {
+      "خريطة الشوارع (Esri)": esriStreets,
+      "صور الأقمار الصناعية (Esri)": esriSatellite,
+      "خريطة عربية (تعليمي)": arabicMap
+    };
+
+    var overlayMaps = {
+      "📍 المراكز الأمنية": centersLayer,
+      "🟢 نطاقات التغطية (دوائر)": coverageLayer,
+      "🚓 مسار الدورية الميدانية": patrolLayer,
+      "🚨 طبقة البلاغات (GeoJSON)": incidentsLayer
+    };
+
+    L.control.layers(baseMaps, overlayMaps, { collapsed: false }).addTo(map);
+
+    // =========================================================
+    // المرحلة 6: مفتاح الخريطة (Legend) + قراءة إحداثيات النقر
+    // =========================================================
+    var legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      var div = L.DomUtil.create('div', 'legend');
+      div.innerHTML =
+        '<h4>مفتاح خريطة البلاغات</h4>' +
+        '<div><span class="legend-dot" style="background:#dc2626"></span>بلاغ عاجل</div>' +
+        '<div><span class="legend-dot" style="background:#f59e0b"></span>بلاغ متوسط</div>' +
+        '<div><span class="legend-dot" style="background:#16a34a"></span>وضع مستقر</div>';
+      return div;
+    };
+    legend.addTo(map);
+
+    map.on('click', function (e) {
+      var lat = e.latlng.lat.toFixed(5);
+      var lng = e.latlng.lng.toFixed(5);
+      document.getElementById('coords-display').innerHTML =
+        'إحداثيات الموقع المحدد: <strong>خط العرض (Lat): ' + lat + '</strong> | <strong>خط الطول (Lng): ' + lng + '</strong>';
+      L.popup()
+        .setLatLng(e.latlng)
+        .setContent('<b>إحداثيات النقطة</b><br>Lat: ' + lat + '<br>Lng: ' + lng)
+        .openOn(map);
+    });
+  </script>
+</body>
+</html>
